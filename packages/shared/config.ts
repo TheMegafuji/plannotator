@@ -1234,6 +1234,7 @@ const DISPLAY_OPTION_TYPES = {
   stickyActions: "boolean",
   planWidth: "string",
   taterMode: "boolean",
+  questionFocus: "boolean",
   inputMethod: "string",
   htmlAnnotateOnStartup: "boolean",
 } as const satisfies Record<keyof DisplayOptions, "number" | "string" | "boolean">;

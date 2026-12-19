@@ -356,6 +356,24 @@ export const SETTINGS = {
     toServer: (value: PlanWidth) => ({ displayOptions: { planWidth: value } }),
   },
 
+  /**
+   * Settings → Display → One Question at a Time. Default OFF. Plan review and annotate
+   * show one question at a time under a bar that names the next action and
+   * "Question N of M" (packages/editor/components/QuestionFocusBar.tsx). Synced to
+   * config.json as `displayOptions.questionFocus`.
+   */
+  questionFocus: {
+    defaultValue: false as boolean,
+    fromCookie: () => parseBooleanCookie('plannotator-question-focus'),
+    toCookie: (value: boolean) => storage.setItem('plannotator-question-focus', String(value)),
+    serverKey: 'displayOptions',
+    fromServer: (sc: Record<string, unknown>) => {
+      const v = displayOption(sc, 'questionFocus');
+      return typeof v === 'boolean' ? v : undefined;
+    },
+    toServer: (value: boolean) => ({ displayOptions: { questionFocus: value } }),
+  },
+
   /** Settings → Display → Tater Mode. Default OFF. */
   taterMode: {
     defaultValue: false as boolean,

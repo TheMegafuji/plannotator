@@ -285,6 +285,8 @@ import {
   usePlanDiffViewAutoExit,
 } from './hooks/usePlanDiffViewAutoExit';
 import { AppHeader } from './components/AppHeader';
+import { QuestionFocusBar } from './components/QuestionFocusBar';
+import { focusedQuestionKey, focusExcerpt, focusNextAction, focusPosition } from './questionFocus';
 import { useLiveAnnotateVersion, type LiveAnnotateVersion } from './hooks/useLiveAnnotateVersion';
 import { useHtmlRefresh, type HtmlRefreshedDocument } from './hooks/useHtmlRefresh';
 import { useAnnotationJump } from './hooks/useAnnotationJump';
@@ -3451,9 +3453,37 @@ const App: React.FC = () => {
     [blocks, isHtmlSurface, viewerAnnotations],
   );
   const questionProgressState = useMemo(() => questionProgress(questionRows), [questionRows]);
+  // Question focus (Settings → Display): one question at a time under QuestionFocusBar. The Viewer draws only the focused
+  // question (`onlyQuestionKey`); the plan diff view, the editor and HTML pages are drawn as before.
+  const questionFocusSetting = useConfigValue('questionFocus');
+  const [focusKeyChoice, setFocusKeyChoice] = useState<string | null>(null);
+  const focusKey = questionFocusSetting && !isPlanDiffActive && !isEditingMarkdown && !isHtmlSurface
+    ? focusedQuestionKey(questionRows, focusKeyChoice)
+    : null;
+  // Pin the question on screen: answering it never moves the card away (a pick-any question takes several clicks);
+  // the bar then offers the next open one.
+  useEffect(() => {
+    if (focusKey && focusKey !== focusKeyChoice) setFocusKeyChoice(focusKey);
+  }, [focusKey, focusKeyChoice]);
+  const focusQuestionBlockIds = useMemo(
+    () => new Set(questionRows.flatMap((row) => (row.blockId ? [row.blockId] : []))),
+    [questionRows],
+  );
+  const focusBlockId = focusKey ? questionRows.find((row) => row.key === focusKey && !row.orphaned)?.blockId : undefined;
+  const focusExcerptText = useMemo(
+    () => (focusBlockId ? focusExcerpt(blocks, focusBlockId, focusQuestionBlockIds) : null),
+    [blocks, focusBlockId, focusQuestionBlockIds],
+  );
   const lastQuestionJumpRef = useRef<string | null>(null);
   const jumpToQuestion = useCallback((key: string) => {
     lastQuestionJumpRef.current = key;
+    if (focusKey) {
+      // Question focus draws one card: show this one, then focus it.
+      setFocusKeyChoice(key);
+      requestAnimationFrame(() => { focusQuestionCard(key); });
+      if (isCompactAnnotationsOpen) closeCompactPlanSurface(false);
+      return;
+    }
     if (isCompactAnnotationsOpen) {
       closeCompactPlanSurface(false);
       requestAnimationFrame(() => { focusQuestionCard(key); });
@@ -3465,7 +3495,7 @@ const App: React.FC = () => {
       setIsPlanDiffActive(false);
       requestAnimationFrame(() => { focusQuestionCard(key); });
     }
-  }, [closeCompactPlanSurface, isCompactAnnotationsOpen, isPlanDiffActive]);
+  }, [closeCompactPlanSurface, focusKey, isCompactAnnotationsOpen, isPlanDiffActive]);
   const handleQuestionChipJump = useCallback(() => {
     const last = lastQuestionJumpRef.current;
     const skipped = questionRows.filter((row) => !row.orphaned && row.status === 'skipped');
@@ -7705,6 +7735,17 @@ const App: React.FC = () => {
                 />
               )}
               {/* Normal Plan View — always mounted, hidden during diff mode */}
+              {focusKey && (
+                <div className="w-full flex justify-center">
+                  <QuestionFocusBar
+                    action={focusNextAction(questionRows, focusKey)}
+                    position={focusPosition(questionRows, focusKey)!}
+                    excerpt={focusExcerptText}
+                    onGo={jumpToQuestion}
+                    onShowWholeDocument={() => configStore.set('questionFocus', false)}
+                  />
+                </div>
+              )}
               <div className={`w-full relative ${isHtmlSurface ? 'flex-1 flex flex-col' : `${isCompactTouchLayout && isEditingMarkdown ? 'flex flex-col items-center' : 'flex justify-center'}${isEditingMarkdown ? ' flex-1 min-h-0' : ''}${gridPaperFillsView ? ' flex-1 print:flex-none' : ''}`}`} data-grid-paper-column={gridPaperFillsView ? '' : undefined} style={{ display: goalSetupMode || (isPlanDiffActive && planDiff.diffBlocks) || (annotateSource === 'folder' && !markdown && !linkedDocHook.isActive) ? 'none' : undefined }}>
                 {!isCompactTouchLayout && (canUseWideMode || canEditMarkdown) && !isPlanDiffActive && !archive.archiveMode && !isHtmlSurface && (
                   <div
@@ -7895,6 +7936,7 @@ const App: React.FC = () => {
                 ) : (
                   <Viewer
                     key={viewerContentKey}
+                    onlyQuestionKey={focusKey ?? undefined}
                     ref={viewerRef}
                     // The light version of the Inbox's one viewer: the lightbox steps through the document's images (approval "inbox-image-viewer").
                     imageLightboxStepping

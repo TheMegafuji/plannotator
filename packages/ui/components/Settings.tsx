@@ -706,6 +706,7 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
     setReviewSection(undefined);
   };
   const gridEnabled = useConfigValue('gridEnabled');
+  const questionFocus = useConfigValue('questionFocus');
   const diagramShadow = useConfigValue('diagramShadow');
   const documentTextSize = useConfigValue('documentTextSize');
   const documentFontFamily = useConfigValue('documentFontFamily');
@@ -1617,6 +1618,21 @@ export const Settings: React.FC<SettingsProps> = ({ taterMode, onTaterModeChange
                             uiPrefs.stickyActionsEnabled ? 'translate-x-6' : 'translate-x-1'
                           }`}
                         />
+                      </button>
+                    </div>
+
+                    <div className="border-t border-border" />
+
+                    {/* One Question at a Time */}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-medium">One Question at a Time</div>
+                        <div className="text-xs text-muted-foreground">One question at a time, with the next step on top</div>
+                      </div>
+                      <button role="switch" aria-checked={questionFocus} aria-label="One Question at a Time"
+                        onClick={() => configStore.set('questionFocus', !questionFocus)}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${questionFocus ? 'bg-primary' : 'bg-muted'}`}>
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${questionFocus ? 'translate-x-6' : 'translate-x-1'}`} />
                       </button>
                     </div>
 

@@ -135,6 +135,8 @@ export interface DisplayOptions {
   planWidth?: string;
   /** Tater mode. */
   taterMode?: boolean;
+  /** Question focus: one question at a time under a next-action bar (plan review and annotate). */
+  questionFocus?: boolean;
   /** HTML pages and live apps open in Annotate (true, the default) or in Interact. */
   htmlAnnotateOnStartup?: boolean;
   /** Markdown selection mode: 'drag' (shown as Select) or 'pinpoint'. */

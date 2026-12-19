@@ -608,6 +608,37 @@ for (const [runtime, startServer] of [["Bun", startAnnotateServer], ["Pi", start
       rmSync(docDir, { recursive: true, force: true });
     }
   });
+  test(`${runtime} plan review plays a question's Shows recording beside the plan file, once it is written`, async () => {
+    const planDir = realpathSync(mkdtempSync(join(tmpdir(), "plannotator-plan-shows-")));
+    const plan = ":::question\nWhich upload flow?\nShows: [The failing upload](q1.mp4)\n- [ ] Retry\n- [ ] Fail fast\n:::\n";
+    const planFilePath = join(planDir, "plan.md");
+    writeFileSync(planFilePath, plan);
+    const server = runtime === "Bun"
+      ? await startPlannotatorServer({ plan, planFilePath, origin: "claude-code", htmlContent: "<html></html>" })
+      : await startPiPlanReviewServer({ plan, planFilePath, origin: "pi", htmlContent: "<html></html>" });
+    const media = `${server.url}/api/annotate-media?path=q1.mp4&base=${encodeURIComponent(planDir)}`;
+    try {
+      expect((await (await fetch(`${server.url}/api/plan`)).json()).planDir).toBe(planDir);
+      // Not written yet: a 404 (the card's "Generating video…"), not a refusal.
+      expect((await fetch(media, { headers: { Range: "bytes=0-0" } })).status).toBe(404);
+      writeFileSync(join(planDir, "q1.mp4"), "MP4_BYTES");
+      const answer = await fetch(media, { headers: { Range: "bytes=0-2" } });
+      expect(answer.status).toBe(206);
+      expect(await answer.text()).toBe("MP4");
+    } finally {
+      server.stop();
+    }
+    // A plan path whose file is not the plan under review names no folder.
+    const other = runtime === "Bun"
+      ? await startPlannotatorServer({ plan: "# Another plan", planFilePath, origin: "claude-code", htmlContent: "<html></html>" })
+      : await startPiPlanReviewServer({ plan: "# Another plan", planFilePath, origin: "pi", htmlContent: "<html></html>" });
+    try {
+      expect((await fetch(`${other.url}/api/annotate-media?path=q1.mp4&base=${encodeURIComponent(planDir)}`)).status).toBe(403);
+    } finally {
+      other.stop();
+      rmSync(planDir, { recursive: true, force: true });
+    }
+  });
   test(`${runtime} folder API resolves shared assets within the selected folder`, async () => {
     const parent = realpathSync(mkdtempSync(join(tmpdir(), "plannotator-folder-api-")));
     const root = join(parent, "course");

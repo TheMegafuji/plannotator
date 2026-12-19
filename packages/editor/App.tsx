@@ -263,6 +263,8 @@ import {
   type CheckboxToggleMutation,
 } from './hooks/useCheckboxOverrides';
 import { useQuestionAnswers } from './hooks/useQuestionAnswers';
+import { QuestionRecording, questionRecording } from '@plannotator/ui/components/blocks/QuestionRecording';
+import type { IndexedQuestion } from '@plannotator/core/question-block';
 import {
   countQuestionAnswers,
   describeFeedbackLoss,
@@ -1519,6 +1521,14 @@ const App: React.FC = () => {
       : imageBaseDir?.includes('/') ? imageBaseDir : undefined,
     [linkedDocHook.filepath, imageBaseDir],
   );
+
+  // A question's `Shows:` recording plays under its prompt, beside the document or the plan file; one not written
+  // yet reads "Generating video…" and becomes the player once it is there. The choices never wait on it.
+  const recordingBaseDir = activeDocBaseDir ?? planDir;
+  const renderQuestionRecording = useCallback((question: IndexedQuestion) => {
+    const clip = questionRecording(question.question);
+    return clip ? <QuestionRecording key={clip.src} clip={clip} baseDir={recordingBaseDir} /> : null;
+  }, [recordingBaseDir]);
 
   // Code file popout (read-only syntax-highlighted overlay)
   const codeFilePopout = useCodeFilePopout({
@@ -7893,6 +7903,7 @@ const App: React.FC = () => {
                     // Plan review and annotate show a question's Stakes / Shows / Why / Reversible lines as
                     // plain text (approval "inbox-decision-mode"); picture choices still draw as tiles.
                     questionContractLines={false}
+                    renderQuestionBelowPrompt={renderQuestionRecording}
                     onDeleteAnnotation={handleDeleteAnnotation}
                     onEditAnnotation={handleEditAnnotation}
                     onRestoreReport={handleRestoreReport}

@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 
 import { contentHash, deleteDraft, loadDraft } from "../generated/draft.ts";
 import { createDocumentDraftStore, documentDraftIndexKey, loadSessionDraftWithDocuments } from "../generated/annotate-draft.ts";
-import { getAllowedRootPaths, isDocServeAllowed } from "../generated/doc-resolve.ts";
+import { getAllowedRootPaths, isDocServeAllowed, readPlanFile } from "../generated/doc-resolve.ts";
 import { countUnsentDraftComments, hostSessionClosedEvent, type HostCloseOutcome } from "../generated/host-control.ts";
 import { checkServerSession, createServerSessionNonce, serverSessionMismatchBody } from "../generated/server-session.ts";
 import { handleHostControl, resolveHostControlToken, type HostControl } from "./host-control.ts";
@@ -180,6 +180,13 @@ export async function startPlanReviewServer(options: {
 	 * process's folder, as before.
 	 */
 	agentCwd?: string;
+	/**
+	 * The plan's file on disk (mirrors the Bun plan server's `planFilePath`).
+	 * Used only when it holds the plan under review (`readPlanFile`): its
+	 * folder then plays a question's `Shows:` recording, and /api/plan names
+	 * it as `planDir`.
+	 */
+	planFilePath?: string;
 }): Promise<PlanServerResult> {
 	const sessionRoot = (): string => options.agentCwd ?? process.cwd();
 	const sessionRootPaths = (): string[] => getAllowedRootPaths({ rootPath: sessionRoot() });
@@ -216,6 +223,7 @@ export async function startPlanReviewServer(options: {
 	// a non-blocking Pi plan review stays open while the agent revises, and
 	// `updatePlan` swaps all of them for the revised plan (see below).
 	let currentPlan = options.plan;
+	let planFile = options.mode === "archive" ? null : readPlanFile(options.planFilePath, currentPlan);
 	// Bumped by every accepted `updatePlan`. The tab polls it and echoes the
 	// revision it shows on approve/deny, so a decision on a plan the agent has
 	// since replaced is refused (409) instead of approving unseen text.
@@ -481,6 +489,7 @@ export async function startPlanReviewServer(options: {
 					pasteApiUrl,
 					repoInfo,
 					projectRoot: sessionRoot(),
+					...(planFile ? { planDir: planFile.dir } : {}),
 					...(notionAvailable ? { notion: true } : {}),
 					serverConfig: getServerConfig(gitUser, currentPiHost(), { cookieHost: !isRemoteSession() }),
 					...piUpdateAdvert(options.origin),
@@ -608,7 +617,8 @@ export async function startPlanReviewServer(options: {
 			await handleDocRequest(res, url, { rootPaths: sessionRootPaths(), anyPath: isThisMachineRequest(req), onDocumentServed: (path) => servedMediaDocuments.add(path) });
 		} else if (url.pathname === "/api/annotate-media" && req.method === "GET") {
 			// A linked document's local <video> (HtmlBlock rewrites its src here).
-			handleAnnotateMediaRequest(req, res, url, servedMediaDocuments);
+			// The plan's own file counts too: a question's `Shows:` recording sits beside it.
+			handleAnnotateMediaRequest(req, res, url, planFile ? new Set([...servedMediaDocuments, planFile.path]) : servedMediaDocuments);
 		} else if (url.pathname === "/api/doc/exists" && req.method === "POST") {
 			await handleDocExistsRequest(res, req, { rootPaths: sessionRootPaths() });
 		} else if (url.pathname === "/api/obsidian/vaults") {
@@ -925,6 +935,7 @@ export async function startPlanReviewServer(options: {
 				project,
 			};
 			currentPlan = plan;
+			planFile = readPlanFile(options.planFilePath, plan);
 			planRevision += 1;
 			return { revision: planRevision, version: historyResult.version, unchanged: false };
 		},

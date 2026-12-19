@@ -2116,6 +2116,7 @@ export default function plannotator(pi: ExtensionAPI, deps: PlannotatorExtension
 			let session: PlanReviewBrowserSession;
 			try {
 				session = await startPlanReview(ctx, planContent, undefined, {
+					planFilePath: fullPath,
 					sessionBridge: sessionBridgeFor(ctx, origin),
 					planRevisions: true,
 					announcedInTurn: true,

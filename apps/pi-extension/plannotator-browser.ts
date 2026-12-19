@@ -455,7 +455,7 @@ export async function startPlanReviewBrowserSession(
 	ctx: ExtensionContext,
 	planContent: string,
 	signal?: AbortSignal,
-	options: { sessionBridge?: SessionBridge; planRevisions?: boolean; announcedInTurn?: boolean } = {},
+	options: { sessionBridge?: SessionBridge; planRevisions?: boolean; announcedInTurn?: boolean; planFilePath?: string } = {},
 ): Promise<PlanReviewBrowserSession> {
 	if (!ctx.hasUI) {
 		throw new Error("Plannotator browser review is unavailable in this session.");
@@ -476,6 +476,8 @@ export async function startPlanReviewBrowserSession(
 		planRevisions: options.planRevisions,
 		// The session's folder, not the one Pi was started in (#2438).
 		agentCwd: ctx.cwd,
+		// The plan's file: its folder plays a question's `Shows:` recording.
+		planFilePath: options.planFilePath,
 		// Pi delivers an approval's notes (deliverPlanDecision's approved-with-
 		// notes prompt; the event API's review result carries `feedback`).
 		approvalNotesSupported: true,

@@ -598,7 +598,8 @@ export async function startPlannotatorServer(
 
           // API: A linked document's local <video> (HtmlBlock rewrites its src here)
           if (url.pathname === "/api/annotate-media" && req.method === "GET") {
-            return handleAnnotateMedia(req, url, servedMediaDocuments);
+            // The plan's own file counts too: a question's `Shows:` recording sits beside it.
+            return handleAnnotateMedia(req, url, planFile ? new Set([...servedMediaDocuments, planFile.path]) : servedMediaDocuments);
           }
 
           // API: Batch existence check for code-file paths the renderer detected

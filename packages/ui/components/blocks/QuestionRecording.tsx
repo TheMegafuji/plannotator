@@ -111,6 +111,7 @@ export const QuestionRecording: React.FC<Props> = ({ clip, baseDir }) => {
     );
   }
   return (
+    // The `Shows:` line under it still reads as written (name and reason), so the player carries no caption.
     <figure className="m-0 mt-2 w-full max-w-[560px]" data-question-recording="ready">
       <video
         src={url}
@@ -125,7 +126,6 @@ export const QuestionRecording: React.FC<Props> = ({ clip, baseDir }) => {
           setAttempt((n) => n + 1);
         }}
       />
-      {clip.why && <figcaption className="mt-1 text-[12.5px] leading-[1.45] text-muted-foreground">{clip.why}</figcaption>}
     </figure>
   );
 };

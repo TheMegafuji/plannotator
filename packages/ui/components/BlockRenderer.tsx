@@ -12,6 +12,7 @@ import { BlockquoteBlock } from "./blocks/BlockquoteBlock";
 import { TableBlock } from "./blocks/TableBlock";
 import { MathBlock } from "./blocks/MathBlock";
 import { QuestionBlock, type QuestionBlockProps } from "./blocks/QuestionBlock";
+import { showsLineLook, type ShowsLineLook } from "./blocks/ShowsLine";
 import { sourceLineAttrs } from "../utils/sourceLineAttrs";
 import {
   indexQuestionBlocks,
@@ -88,7 +89,10 @@ const BlockRendererBody: React.FC<{
   questionLayout?: QuestionBlockProps['layout'];
   /** The one-tap question card (see `QuestionBlock` `compact`). */
   questionCompact?: QuestionBlockProps['compact'];
-}> = ({ block, onOpenLinkedDoc, onOpenCodeFile, imageBaseDir, onImageClick, onToggleCheckbox, checkboxOverrides, orderedIndex, githubRepo, repoHost, headingAnchorId, onNavigateAnchor, question, questionTotal, questionAnswer, onAnswerQuestion, onSaveQuestionAnswer, saveQuestionAnswerLabel, renderQuestionFooter, questionDecisionRecording, questionDecisionScope, onToggleQuestionDecisionRecording, onOpenQuestionDecision, questionStatusTag, questionStatusLabel, renderQuestionBelowPrompt, renderQuestionAfterChoices, questionContractLines = false, questionPictureChoices, questionPictureBadge, onQuestionPictureZoom, questionPictureSize, questionAcceptBehavior, questionLayout, questionCompact }) => {
+  /** A paragraph that is one `Shows:` line (a recording or a picture, outside any question): host content drawn
+   *  above it, e.g. the player (`ShowsLine`). Null keeps the line as it was. */
+  renderShowsLine?: (look: ShowsLineLook) => React.ReactNode;
+}> = ({ block, onOpenLinkedDoc, onOpenCodeFile, imageBaseDir, onImageClick, onToggleCheckbox, checkboxOverrides, orderedIndex, githubRepo, repoHost, headingAnchorId, onNavigateAnchor, question, questionTotal, questionAnswer, onAnswerQuestion, onSaveQuestionAnswer, saveQuestionAnswerLabel, renderQuestionFooter, questionDecisionRecording, questionDecisionScope, onToggleQuestionDecisionRecording, onOpenQuestionDecision, questionStatusTag, questionStatusLabel, renderQuestionBelowPrompt, renderQuestionAfterChoices, questionContractLines = false, questionPictureChoices, questionPictureBadge, onQuestionPictureZoom, questionPictureSize, questionAcceptBehavior, questionLayout, questionCompact, renderShowsLine }) => {
   const imageRows = React.useContext(ImageRowsContext);
   const sourceLike = React.useContext(SourceLikeInlineContext);
   switch (block.type) {
@@ -288,7 +292,9 @@ const BlockRendererBody: React.FC<{
   function paragraph() {
     // Images only: one row of equal height, or one image capped in height (imageRow.tsx).
     const imageRow = imageRowProps(block.content, imageRows);
-    return (
+    const showsLook = renderShowsLine && !sourceLike ? showsLineLook(block.content) : null;
+    const shows = showsLook ? renderShowsLine?.(showsLook) : null;
+    const line = (
       <p
         className={`relative mb-4 leading-relaxed text-foreground/90 text-[15px] [overflow-wrap:anywhere]${imageRow.className ? ` ${imageRow.className}` : ''}`}
         // Each block takes its direction from its first letter (right to left for Hebrew or Arabic); English is unchanged.
@@ -307,6 +313,7 @@ const BlockRendererBody: React.FC<{
         <InlineMarkdown imageBaseDir={imageBaseDir} onImageClick={onImageClick} text={block.content} onOpenLinkedDoc={onOpenLinkedDoc} onOpenCodeFile={onOpenCodeFile} githubRepo={githubRepo} repoHost={repoHost} onNavigateAnchor={onNavigateAnchor} />
       </p>
     );
+    return shows ? <>{shows}{line}</> : line;
   }
 };
 

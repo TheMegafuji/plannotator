@@ -264,6 +264,7 @@ import {
 } from './hooks/useCheckboxOverrides';
 import { useQuestionAnswers } from './hooks/useQuestionAnswers';
 import { QuestionRecording, questionRecording } from '@plannotator/ui/components/blocks/QuestionRecording';
+import { ShowsLine, type ShowsLineLook } from '@plannotator/ui/components/blocks/ShowsLine';
 import type { IndexedQuestion } from '@plannotator/core/question-block';
 import {
   countQuestionAnswers,
@@ -1531,6 +1532,11 @@ const App: React.FC = () => {
     const clip = questionRecording(question.question);
     return clip ? <QuestionRecording key={clip.src} clip={clip} baseDir={recordingBaseDir} /> : null;
   }, [recordingBaseDir]);
+  // A `Shows:` line outside any question (a plan's overview clip) gets the same player, or its picture.
+  const renderShowsLine = useCallback(
+    (look: ShowsLineLook) => <ShowsLine key={look.src} look={look} baseDir={recordingBaseDir} />,
+    [recordingBaseDir],
+  );
 
   // Code file popout (read-only syntax-highlighted overlay)
   const codeFilePopout = useCodeFilePopout({
@@ -7946,6 +7952,7 @@ const App: React.FC = () => {
                     // plain text (approval "inbox-decision-mode"); picture choices still draw as tiles.
                     questionContractLines={false}
                     renderQuestionBelowPrompt={renderQuestionRecording}
+                    renderShowsLine={renderShowsLine}
                     onDeleteAnnotation={handleDeleteAnnotation}
                     onEditAnnotation={handleEditAnnotation}
                     onRestoreReport={handleRestoreReport}

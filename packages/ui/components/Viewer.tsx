@@ -17,6 +17,7 @@ import { BlockRenderer } from './BlockRenderer';
 import { FootnoteList, FootnoteProvider, useFootnotes } from './footnotes/Footnotes';
 import { sourceLineAttrs } from '../utils/sourceLineAttrs';
 import { BELOW_TITLE_SLOT_MARKER } from '../utils/belowTitleSlot';
+import type { ShowsLineLook } from './blocks/ShowsLine';
 import { indexQuestionBlocks, isQuestionDirectiveKind, type IndexedQuestion, type ParsedQuestion, type QuestionAnswer } from '@plannotator/core/question-block';
 import { diagramTargetText, type DiagramAnchor } from '@plannotator/core/diagram-anchor';
 import type { QuestionAcceptBehavior, QuestionBlockProps } from './blocks/QuestionBlock';
@@ -528,6 +529,9 @@ export interface ViewerProps {
   /** Host content right under a question card's prompt, per question (e.g.
    *  "Replaces <an earlier question>"); null for none. Absent: nothing there. */
   renderQuestionBelowPrompt?: (question: IndexedQuestion) => React.ReactNode;
+  /** A paragraph that is one `Shows:` line outside any question (a plan's overview clip, a PR's summary): host
+   *  content above it, e.g. `ShowsLine`'s player or picture. Null for none. Absent: the line stays a link. */
+  renderShowsLine?: (look: ShowsLineLook) => React.ReactNode;
   /** A host's own drawing of a directive block that is not a question (ui
    *  seam for a host's own directives, such as the Plannotator Inbox's
    *  `:::action` action item card). Called per `:::kind` block; a returned node is
@@ -1118,6 +1122,7 @@ export const Viewer = forwardRef<ViewerHandle, ViewerProps>(({
   renderDirectiveBlock,
   directiveBlockTextComments,
   renderQuestionBelowPrompt,
+  renderShowsLine,
   onAskAI,
   allowImages = true,
   readOnly = false,
@@ -2537,6 +2542,7 @@ export const Viewer = forwardRef<ViewerHandle, ViewerProps>(({
                   questionStatusTag={questionStatusTag}
                   questionStatusLabel={questionStatusLabel}
                   renderQuestionBelowPrompt={renderQuestionBelowPrompt}
+                  renderShowsLine={renderShowsLine}
                   renderQuestionAfterChoices={renderQuestionAfterChoices}
                   questionContractLines={questionContractLines}
                   questionPictureChoices={questionPictureChoices}

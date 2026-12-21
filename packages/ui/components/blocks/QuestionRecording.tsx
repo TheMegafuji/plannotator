@@ -21,7 +21,7 @@ export interface QuestionRecordingClip {
 }
 
 // `Shows: [name](clip.mp4) why` or `Shows: ![name](clip.mp4) why`, bold marks allowed around the field name.
-const SHOWS_LINE_RE = /^\s*(?:[*_]{1,2})?Shows:(?:[*_]{1,2})?\s*!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)\s*(.*)$/i;
+export const SHOWS_LINE_RE = /^\s*(?:[*_]{1,2})?Shows:(?:[*_]{1,2})?\s*!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)\s*(.*)$/i;
 
 /**
  * The question's first `Shows:` recording (`.mp4`, `.webm`, `.mov`, `.m4v`), read from its parsed `shows` when the
@@ -62,9 +62,11 @@ interface Props {
   clip: QuestionRecordingClip;
   /** The folder relative paths resolve in: the document's, or the plan file's. */
   baseDir: string | undefined;
+  /** "You can answer now." under "Generating video…": off for a clip that is not a question's (`ShowsLine`). */
+  answerHint?: boolean;
 }
 
-export const QuestionRecording: React.FC<Props> = ({ clip, baseDir }) => {
+export const QuestionRecording: React.FC<Props> = ({ clip, baseDir, answerHint = true }) => {
   const url = questionRecordingUrl(clip.src, baseDir);
   const [state, setState] = useState<QuestionRecordingState>(() => (url && /^https?:/i.test(url) ? 'ready' : 'checking'));
   // Bumped when the player cannot read the file (still being written): look again, after a pause.
@@ -106,7 +108,7 @@ export const QuestionRecording: React.FC<Props> = ({ clip, baseDir }) => {
           <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground/40 border-t-foreground motion-reduce:animate-none" />
           Generating video…
         </span>
-        <span className="text-[12px] text-muted-foreground">{name} plays here once it is ready. You can answer now.</span>
+        <span className="text-[12px] text-muted-foreground">{name} plays here once it is ready.{answerHint ? ' You can answer now.' : ''}</span>
       </div>
     );
   }

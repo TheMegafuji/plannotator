@@ -529,6 +529,11 @@ for (const [runtime, startServer] of [["Bun", startAnnotateServer], ["Pi", start
       expect(playable.status).toBe(200);
       expect(playable.headers.get("content-type")).toContain("video/webm");
       expect(await playable.text()).toBe("WEBM_BYTES");
+      writeFileSync(join(docDir, "media", "q1.excalidraw"), '{"type":"excalidraw","elements":[]}');
+      const drawing = await get("media/q1.excalidraw");
+      expect(drawing.status).toBe(200);
+      expect(drawing.headers.get("content-type")).toContain("application/json");
+      expect(await drawing.text()).toContain('"excalidraw"');
       expect((await get("media/large.mp4")).status).toBe(413);
       for (const path of ["../private.webm", "media/escape.webm", "/private.webm", "media/demo.txt"]) {
         expect((await get(path)).status).not.toBe(200);

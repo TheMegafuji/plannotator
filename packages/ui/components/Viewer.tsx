@@ -2308,7 +2308,7 @@ export const Viewer = forwardRef<ViewerHandle, ViewerProps>(({
         )}
         {frontmatter && <><div className="clear-right md:hidden" /><FrontmatterCard frontmatter={frontmatter} markdown={markdown} /></>}
         {!frontmatter && blocks.length > 0 && blocks[0].type !== 'heading' && <div className="mt-4" />}
-        {withBelowTitle(groupBlocks(footnotes ? footnotes.bodyBlocks : blocks).filter((group) => onlyQuestionKey === undefined || (group.type !== 'list-group' && questionIndex.byBlock.get(group.block.id)?.question.key === onlyQuestionKey)).map(group =>
+        {withBelowTitle(groupBlocks(footnotes ? footnotes.bodyBlocks : blocks).filter((group) => onlyQuestionKey === undefined || (group.type !== 'list-group' && questionIndex.byBlock.get(group.block.showsDrawingFor ?? group.block.id)?.question.key === onlyQuestionKey)).map(group =>
           group.type === 'list-group' ? (
             (() => {
               const indices = computeListIndices(group.blocks);

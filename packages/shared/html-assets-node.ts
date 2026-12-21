@@ -60,7 +60,9 @@ function annotateMediaContentType(path: string): string | null {
   const extension = pathPosix.extname(path.replace(/\\/g, "/")).toLowerCase();
   return extension === ".mp4" ? "video/mp4"
     : extension === ".webm" ? "video/webm"
-      : extension === ".ogg" ? "video/ogg" : null;
+      : extension === ".ogg" ? "video/ogg"
+        // A `Shows:` line's drawing beside the plan (`.excalidraw`, JSON): the page reads it as data, never runs it.
+        : extension === ".excalidraw" ? "application/json; charset=utf-8" : null;
 }
 
 /**

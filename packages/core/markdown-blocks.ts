@@ -67,6 +67,13 @@ export interface Block {
    * line). Unset everywhere else, so other labels stay as they were.
    */
   contentStartLine?: number;
+  /**
+   * Set on a `.excalidraw` drawing a host put in the list for a `Shows:` line
+   * (`withShowsDrawings`, ui `utils/showsDrawing`): the id of the block whose
+   * line names the file (a lone `Shows:` paragraph, or a question). The
+   * one-question-at-a-time view keeps the drawing with its question.
+   */
+  showsDrawingFor?: string;
 }
 
 /**

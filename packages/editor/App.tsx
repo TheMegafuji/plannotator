@@ -265,6 +265,9 @@ import {
 import { useQuestionAnswers } from './hooks/useQuestionAnswers';
 import { QuestionRecording, questionRecording } from '@plannotator/ui/components/blocks/QuestionRecording';
 import { ShowsLine, type ShowsLineLook } from '@plannotator/ui/components/blocks/ShowsLine';
+import { questionRecordingUrl } from '@plannotator/ui/components/blocks/QuestionRecording';
+import { showsDrawingSrcs, withShowsDrawings } from '@plannotator/ui/utils/showsDrawing';
+import { setExcalidrawDrawing } from '@plannotator/ui/utils/excalidraw';
 import type { IndexedQuestion } from '@plannotator/core/question-block';
 import {
   countQuestionAnswers,
@@ -526,6 +529,10 @@ const EDITOR_ARRIVAL_WAIT_MS = 15_000;
 /** Hint shown following the cursor while hovering a sidebar/panel resize handle. */
 const RESIZE_HANDLE_TOOLTIP = 'Click to close · Drag to resize';
 
+// A `Shows:` line naming a `.excalidraw` file beside the plan is drawn above it, hand-drawn, each shape and arrow a
+// part that takes a comment (planDrawing.ts, roughjs; Excalidraw itself is not loaded into the plan page).
+setExcalidrawDrawing(() => import('./planDrawing').then((mod) => mod.drawPlanExcalidraw));
+
 const App: React.FC = () => {
   useViewportEnvironment();
   // A plain-text paste into our text fields is inserted by the page: Chrome 155-156 on macOS drops
@@ -580,10 +587,13 @@ const App: React.FC = () => {
     () => (parseFrontmatter ? extractFrontmatter(displayedMarkdown).frontmatter : null),
     [displayedMarkdown, parseFrontmatter],
   );
-  const blocks = useMemo(
+  const parsedBlocks = useMemo(
     () => blocksForRenderAs(displayedMarkdown, renderAs, parseFrontmatter, activeParseDocPath),
     [renderAs, displayedMarkdown, parseFrontmatter, activeParseDocPath],
   );
+  // `.excalidraw` files the document's `Shows:` lines name, by path, once read (the effect beside the recordings).
+  const [showsDrawings, setShowsDrawings] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const blocks = useMemo(() => withShowsDrawings(parsedBlocks, showsDrawings), [parsedBlocks, showsDrawings]);
   // A config file's version diff shows its chunks as code, in the language
   // (and under the same size limit) its document block already resolved.
   const planDiffCodeDocument = useMemo(
@@ -1528,6 +1538,30 @@ const App: React.FC = () => {
   // A question's `Shows:` recording plays under its prompt, beside the document or the plan file; one not written
   // yet reads "Generating video…" and becomes the player once it is there. The choices never wait on it.
   const recordingBaseDir = activeDocBaseDir ?? planDir;
+  // Each `Shows:` drawing is read once per document and folder, through the same media route as the recordings;
+  // one that cannot be read (missing, refused) adds nothing and its line stays as written.
+  const showsDrawingKey = useMemo(() => showsDrawingSrcs(parsedBlocks).join('\n'), [parsedBlocks]);
+  useEffect(() => {
+    const srcs = showsDrawingKey ? showsDrawingKey.split('\n') : [];
+    if (srcs.length === 0 || !recordingBaseDir) {
+      setShowsDrawings((prev) => (prev.size === 0 ? prev : new Map()));
+      return;
+    }
+    let live = true;
+    void Promise.all(srcs.map(async (src): Promise<[string, string] | null> => {
+      const url = questionRecordingUrl(src, recordingBaseDir);
+      if (!url) return null;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        return res.ok ? [src, await res.text()] : null;
+      } catch {
+        return null;
+      }
+    })).then((read) => {
+      if (live) setShowsDrawings(new Map(read.filter((entry): entry is [string, string] => entry !== null)));
+    });
+    return () => { live = false; };
+  }, [showsDrawingKey, recordingBaseDir]);
   const renderQuestionRecording = useCallback((question: IndexedQuestion) => {
     const clip = questionRecording(question.question);
     return clip ? <QuestionRecording key={clip.src} clip={clip} baseDir={recordingBaseDir} /> : null;

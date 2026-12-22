@@ -59,6 +59,7 @@ export const DIAGRAM_ENGINE_SHARED_MODULES = [
   'ui:utils/commentDraftScope',
   'ui:components/diagramSvgAccept',
   'ui:utils/diagramRemoteLoadsPolicy',
+  'ui:components/diagramLayoutWidth',
 ] as const;
 
 export type DiagramEngineSharedModule = (typeof DIAGRAM_ENGINE_SHARED_MODULES)[number];

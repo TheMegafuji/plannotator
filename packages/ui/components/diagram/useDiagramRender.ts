@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { DiagramLayoutWidthContext } from '../diagramLayoutWidth';
 import { DiagramSvgAcceptContext } from '../diagramSvgAccept';
 import {
   renderDiagram,
@@ -53,6 +54,7 @@ export function useDiagramRender(
 ): DiagramRenderState {
   const retryToken = options?.retryToken ?? 0;
   const accept = useContext(DiagramSvgAcceptContext);
+  const layoutWidth = useContext(DiagramLayoutWidthContext);
   const [state, setState] = useState<DiagramRenderState>({
     svgNode: null,
     renderId: null,
@@ -62,6 +64,8 @@ export function useDiagramRender(
   });
 
   useEffect(() => {
+    // The inline box is not measured yet: its width decides the layout, so draw once it is.
+    if (layoutWidth === 0) return;
     let cancelled = false;
     renderCounter += 1;
     const renderId = `diagram-${documentId.replace(/[^\w-]/gu, '')}-${renderCounter}`;
@@ -72,7 +76,8 @@ export function useDiagramRender(
       const error = current.error?.runtimeUnavailable ? null : current.error;
       return current.pending && error === current.error ? current : { ...current, error, pending: true };
     });
-    void renderDiagram(kind, renderId, source, theme, accept ? { accept } : undefined).then((result: DiagramRenderResult) => {
+    const options = { ...(accept ? { accept } : {}), ...(layoutWidth !== null ? { layoutWidth } : {}) };
+    void renderDiagram(kind, renderId, source, theme, accept || layoutWidth !== null ? options : undefined).then((result: DiagramRenderResult) => {
       if (cancelled) return;
       if (isRenderError(result)) {
         const error = {
@@ -97,7 +102,7 @@ export function useDiagramRender(
     return () => {
       cancelled = true;
     };
-  }, [documentId, kind, source, theme, retryToken, accept]);
+  }, [documentId, kind, source, theme, retryToken, accept, layoutWidth]);
 
   return state;
 }

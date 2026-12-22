@@ -19,6 +19,7 @@ import type { DiagramKind } from '@plannotator/core/diagram-anchor';
 import type { DiagramSketch, DiagramSketchContext } from '@plannotator/ui/utils/diagramSketch';
 import { ICON_ROOM, iconMarkup, readNodeIcons } from './planSketchIcons';
 import { pathEnd } from './planSketchPath';
+import { flowIntoRows, readableEdgeLabels } from './planSketchRows';
 
 export const SKETCH_FONT = "Excalifont, 'Comic Sans MS', 'Segoe Print', cursive";
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -240,7 +241,10 @@ function markLabel(el: Element, t: number): void {
 }
 
 /** Redraws a Mermaid or Pele svg by hand. */
-function sketchEngineSvg(svg: SVGSVGElement, source: string, dark: boolean): void {
+function sketchEngineSvg(svg: SVGSVGElement, source: string, dark: boolean, width?: number): void {
+  // Readable first: arrow labels at the page's size, and a flowchart too wide for the column in rows (planSketchRows.ts).
+  const labelScale = svg.classList.contains('pele') ? readableEdgeLabels(svg) : 1;
+  if (width !== undefined) flowIntoRows(svg, source, width, labelScale);
   const g = rough.generator();
   const base = hash(source);
   const ground = 'var(--background)';
@@ -372,9 +376,9 @@ function reducedMotion(): boolean {
 }
 
 /** Redraws one rendered diagram (`DiagramSketch.sketch`). */
-export function sketchDiagram(svg: SVGSVGElement, { kind, source, dark }: DiagramSketchContext): void {
+export function sketchDiagram(svg: SVGSVGElement, { kind, source, dark, width }: DiagramSketchContext): void {
   if (kind === 'excalidraw') sketchExcalidrawSvg(svg);
-  else if (kind === 'mermaid') sketchEngineSvg(svg, source, dark);
+  else if (kind === 'mermaid') sketchEngineSvg(svg, source, dark, width);
   else return;
   const key = sketchKey(kind, source);
   svg.setAttribute('data-sketch-key', key);

@@ -113,6 +113,8 @@ export type DiagramRenderError = {
  */
 export interface DiagramRenderOptions {
   readonly accept?: (svg: SVGSVGElement) => boolean;
+  /** Room the drawing has across at its own size, handed to a host's sketch (`DiagramSketchContext.width`). */
+  readonly layoutWidth?: number;
 }
 
 export type DiagramRenderResult =
@@ -1323,7 +1325,12 @@ async function renderSketched(
   const result = await rendererFor(kind).render(renderId, laidOut, theme, options);
   if (sketch !== null && result.ok === true) {
     try {
-      sketch.sketch(result.svgNode, { kind, source, dark: theme.mode === 'dark' });
+      sketch.sketch(result.svgNode, {
+        kind,
+        source,
+        dark: theme.mode === 'dark',
+        ...(options?.layoutWidth !== undefined ? { width: options.layoutWidth } : {}),
+      });
     } catch {
       // The engine's drawing stays.
     }

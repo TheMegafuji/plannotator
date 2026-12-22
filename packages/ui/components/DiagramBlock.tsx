@@ -1,10 +1,13 @@
-import React, { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { diagramTargetText, type DiagramAnchor, type DiagramKind } from '@plannotator/core/diagram-anchor';
 import type { AnnotationRestoreReport } from '../hooks/useAnnotationHighlighter';
 import { AnnotationType, type Annotation, type Block } from '../types';
 import { useConfigValue } from '../config';
 import type { DiagramTheme } from '../utils/diagram-render';
 import { diagramShadowAmount } from '../utils/diagramShadow';
+import { diagramSketchOn } from '../utils/diagramSketch';
+import { DiagramLayoutWidthContext, layoutWidthFor } from './diagramLayoutWidth';
+import { FIT_PADDING_PX } from './diagram/useDiagramViewport';
 import { getIdentity } from '../utils/identity';
 import { createRuntimeRetryEpoch } from '../utils/runtimeRetry';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -62,13 +65,29 @@ const NOMINAL_WIDTH_PX = 800;
 const MIN_HEIGHT_PX = 16 * 16;
 const MAX_HEIGHT_PX = 36 * 16;
 
-function inlineHeight(state: DiagramRenderState | null): string {
+function inlineHeight(state: DiagramRenderState | null, hugWidth = 0): string {
   const size = state?.svgNode ? svgContentSize(state.svgNode) : null;
   if (size === null || !state?.svgNode) return 'min(65vh, 24rem)';
+  // The box's 1px border on each side is outside the canvas the drawing is fitted in.
+  if (hugWidth > 0) return `${hugHeight(size, hugWidth - 2, inlineFitMaxScale(state.svgNode)) + 2}px`;
   // At the scale Fit will use, so a diagram held at its own size is not centred in a box sized for a blown-up one.
   const px = Math.round(size.height * Math.min(inlineFitMaxScale(state.svgNode), NOMINAL_WIDTH_PX / size.width)) + 48;
   return `min(65vh, ${Math.min(MAX_HEIGHT_PX, Math.max(MIN_HEIGHT_PX, px))}px)`;
 }
+
+/**
+ * A box that hugs its drawing (a host's sketch): the drawing's height at the scale Fit gives it in a box `boxWidth`
+ * wide, plus the fit's air above and below, and nothing more. Not clamped to a share of the window: the sketch keeps
+ * words at the page's size, so a tall drawing makes a tall box instead of small words.
+ */
+export function hugHeight(size: { width: number; height: number }, boxWidth: number, maxScale: number): number {
+  const scale = Math.min(maxScale, Math.max(1, boxWidth - FIT_PADDING_PX * 2) / size.width);
+  return Math.round(size.height * scale) + FIT_PADDING_PX * 2;
+}
+
+/** The zoom strip over a hugging box: hidden at rest, shown while the pointer or the keyboard is in the box. */
+const HUG_STRIP =
+  '[&_[data-diagram-zoom-strip]]:opacity-0 [&_[data-diagram-zoom-strip]]:transition-opacity [&:hover_[data-diagram-zoom-strip]]:opacity-100 [&:focus-within_[data-diagram-zoom-strip]]:opacity-100';
 
 const ICON_BUTTON = 'p-1.5 rounded-md bg-muted/85 hover:bg-muted text-muted-foreground hover:text-foreground';
 
@@ -170,6 +189,20 @@ export const DiagramBlock: React.FC<DiagramBlockProps & { kind: DiagramKind }> =
   const inlineComposerAnchor = useCallback((anchor: DiagramAnchor | null) => onComposerAnchorRef.current?.(block.id, 'inline', anchor), [block.id]);
   const popoutComposerAnchor = useCallback((anchor: DiagramAnchor | null) => onComposerAnchorRef.current?.(block.id, 'popout', anchor), [block.id]);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // With a host's sketch (plan review), the block's own width: the sketch lays a wide drawing out to fit it, and the
+  // box hugs the drawing at the scale it is fitted at. Without one, 0 and nothing changes.
+  const sketchOn = diagramSketchOn();
+  const [boxWidth, setBoxWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!sketchOn || !el) return;
+    setBoxWidth(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setBoxWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [sketchOn]);
+  const layoutWidth = sketchOn ? layoutWidthFor(boxWidth - 2, FIT_PADDING_PX) : null;
   const [showSource, setShowSource] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
@@ -487,13 +520,15 @@ export const DiagramBlock: React.FC<DiagramBlockProps & { kind: DiagramKind }> =
         ) : (
           <div
             data-diagram-inline=""
-            className={svgReady ? 'rounded-xl bg-muted/30 border border-border/30 overflow-hidden' : undefined}
+            data-diagram-hug={layoutWidth !== null ? '' : undefined}
+            className={svgReady ? `rounded-xl bg-muted/30 border border-border/30 overflow-hidden${layoutWidth !== null ? ' ' + HUG_STRIP : ''}` : undefined}
             style={
               svgReady
-                ? { height: controlsReservePx > 0 ? `calc(${inlineHeight(renderState)} + ${controlsReservePx}px)` : inlineHeight(renderState) }
+                ? { height: controlsReservePx > 0 ? `calc(${inlineHeight(renderState, boxWidth)} + ${controlsReservePx}px)` : inlineHeight(renderState, boxWidth) }
                 : undefined
             }
           >
+            <DiagramLayoutWidthContext.Provider value={layoutWidth}>
             <DiagramViewer
               {...viewerProps}
               renderId={`${kind}-${block.id}`}
@@ -502,7 +537,9 @@ export const DiagramBlock: React.FC<DiagramBlockProps & { kind: DiagramKind }> =
               // (below) zooms on a plain wheel.
               wheelZoom="modifier"
               fitAtMostNaturalSize
-              controlsReserve={controlsReserve}
+              // A box that hugs its drawing keeps no band for the zoom strip: the strip shows while the pointer or the
+              // keyboard is in the box (the class on the box above).
+              controlsReserve={layoutWidth === null ? controlsReserve : undefined}
               onAskAI={handleAskAI}
               onResolutionChange={setResolution}
               onRenderState={setRenderState}
@@ -510,6 +547,7 @@ export const DiagramBlock: React.FC<DiagramBlockProps & { kind: DiagramKind }> =
               reopenComment={reopenComment}
               onComposerAnchor={inlineComposerAnchor}
             />
+            </DiagramLayoutWidthContext.Provider>
           </div>
         )}
       </div>

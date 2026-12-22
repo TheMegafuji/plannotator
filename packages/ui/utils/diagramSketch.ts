@@ -16,6 +16,9 @@ export interface DiagramSketchContext {
   /** The source as written (before `prepare`). */
   source: string;
   dark: boolean;
+  /** Room the drawing has across at its own size (svg units are px at scale 1), when the host knows it: the inline
+   * diagram passes its box's width less the fit's air; the full-size popout passes nothing. */
+  width?: number;
 }
 
 export interface DiagramSketch {

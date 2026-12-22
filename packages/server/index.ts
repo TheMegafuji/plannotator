@@ -13,6 +13,7 @@
  *                        "qwen-code", "dsh".
  */
 
+import { handlePevAsk, PEV_ASK_PATH } from "./pev-ask";
 import { rememberDeniedPlanPort, takeDeniedPlanPort } from "@plannotator/shared/storage";
 import { crossOriginRefusalBody, isSameOriginOrNoOrigin } from "@plannotator/shared/request-origin";
 import { likelyAppHtmlEncoding, prewarmAppHtml } from "@plannotator/shared/app-html";
@@ -600,6 +601,11 @@ export async function startPlannotatorServer(
           if (url.pathname === "/api/annotate-media" && req.method === "GET") {
             // The plan's own file counts too: a question's `Shows:` recording sits beside it.
             return handleAnnotateMedia(req, url, planFile ? new Set([...servedMediaDocuments, planFile.path]) : servedMediaDocuments);
+          }
+
+          // Plano em Vídeo: the "Ask AI" box answers from the plan's folder.
+          if (url.pathname === PEV_ASK_PATH) {
+            return handlePevAsk(req, planFile?.path ?? null);
           }
 
           // API: Batch existence check for code-file paths the renderer detected

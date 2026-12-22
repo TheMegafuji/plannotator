@@ -272,6 +272,7 @@ import { setDiagramSketch } from '@plannotator/ui/utils/diagramSketch';
 import { playUiSound } from '@plannotator/ui/utils/uiSounds';
 import { installPlanSounds } from './planSounds';
 import { SoundToggle } from './components/SoundToggle';
+import { AskAiBox } from './components/AskAiBox';
 import type { IndexedQuestion } from '@plannotator/core/question-block';
 import {
   countQuestionAnswers,
@@ -6443,6 +6444,26 @@ const App: React.FC = () => {
     return note.id;
   }, []);
 
+  // "Ask AI" (Plano em Vídeo fork): an answer the person keeps becomes a global comment that rides the next send,
+  // like a composer-made one. Never an answer to a question card.
+  const addAskAiNote = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const note: Annotation = {
+      id: generateId('ask-ai-note'),
+      blockId: '',
+      startOffset: 0,
+      endOffset: 0,
+      type: AnnotationType.GLOBAL_COMMENT,
+      text: trimmed,
+      originalText: '',
+      createdA: Date.now(),
+      author: getIdentity(),
+    };
+    annotationsRef.current = [...annotationsRef.current, note];
+    setAnnotations(annotationsRef.current);
+  }, []);
+
   const queueNoteDecision = useCallback((
     text: string | undefined,
     route: 'feedback' | 'approve',
@@ -7804,6 +7825,17 @@ const App: React.FC = () => {
                     excerpt={focusExcerptText}
                     onGo={jumpToQuestion}
                     onShowWholeDocument={() => configStore.set('questionFocus', false)}
+                  />
+                </div>
+              )}
+              {!goalSetupMode && !isHtmlSurface && !isEditingMarkdown && !isPlanDiffActive && !archive.archiveMode && (
+                <div className="w-full flex justify-center">
+                  <AskAiBox
+                    question={(() => {
+                      const row = focusKey ? questionRows.find((r) => r.key === focusKey && !r.orphaned) : undefined;
+                      return row?.number ? { number: row.number, prompt: row.prompt } : null;
+                    })()}
+                    onNote={addAskAiNote}
                   />
                 </div>
               )}

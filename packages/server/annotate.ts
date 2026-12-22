@@ -97,6 +97,7 @@ import {
   type AnnotateBundleFile,
 } from "@plannotator/shared/annotate-bundle";
 import { readFileSync } from "fs";
+import { handlePevAsk, PEV_ASK_PATH } from "./pev-ask";
 
 // Re-export utilities
 export { isRemoteSession, getServerPort } from "./remote";
@@ -1311,6 +1312,11 @@ export async function startAnnotateServer(
 
           if (url.pathname === "/api/annotate-media" && req.method === "GET") {
             return handleAnnotateMedia(req, url, servedMediaDocuments);
+          }
+
+          // Plano em Vídeo: the "Ask AI" box answers from the annotated plan's folder.
+          if (url.pathname === PEV_ASK_PATH) {
+            return handlePevAsk(req, mode === "annotate" && !/^https?:\/\//i.test(filePath) ? resolvePath(filePath) : null);
           }
 
           const htmlAssetResponse = await htmlAssets.handle(req, url);

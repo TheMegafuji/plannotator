@@ -211,7 +211,7 @@ export function drawingMarkup(source: string): string | null {
 let fontLoad: Promise<void> | null = null;
 
 /** Excalifont (Latin, OFL-1.1, from excalidraw/excalidraw) in the page, once, from the page's own assets. */
-function loadFont(): Promise<void> {
+export function loadExcalifont(): Promise<void> {
   if (fontLoad === null) {
     fontLoad = (async () => {
       if (typeof document === 'undefined' || typeof FontFace === 'undefined') return;
@@ -227,6 +227,6 @@ function loadFont(): Promise<void> {
 
 /** The host's drawing (`setExcalidrawDrawing`): the same picture in light and dark, its ink the page's colour. */
 export async function drawPlanExcalidraw(source: string, _dark: boolean): Promise<string | null> {
-  await loadFont();
+  await loadExcalifont();
   return drawingMarkup(source);
 }

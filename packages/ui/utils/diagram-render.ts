@@ -47,6 +47,7 @@ import type { DiagramKind } from '@plannotator/core/diagram-anchor';
 import { MERMAID_FINDER, type DiagramFinder } from './diagram-anchor';
 import { GRAPHVIZ_FINDER } from './diagram-anchor-graphviz';
 import { EXCALIDRAW_FINDER, loadExcalidrawDrawing, type ExcalidrawDraw } from './excalidraw';
+import { diagramSketchOn, loadDiagramSketch, type DiagramSketch } from './diagramSketch';
 import { PELE_COMPAT_FINDER, PELE_FINDER } from './diagram-anchor-pele';
 import { diagramEngineFor, diagramEngineMode } from './diagram-engine';
 import { getGraphvizRetryDelayMs, loadGraphvizRuntime, type GraphvizRuntime } from './graphviz';
@@ -1291,5 +1292,41 @@ export function renderDiagram(
   theme: DiagramTheme,
   options?: DiagramRenderOptions,
 ): Promise<DiagramRenderResult> {
-  return rendererFor(kind).render(renderId, source, theme, options);
+  if (kind === 'graphviz' || !diagramSketchOn()) return rendererFor(kind).render(renderId, source, theme, options);
+  return renderSketched(kind, renderId, source, theme, options);
+}
+
+/**
+ * A host's hand-drawn look (`diagramSketch.ts`): its font is loaded before the engine measures, the engine lays
+ * out the (prepared) source, then the sketch redraws the sanitized svg in place. A sketch that fails to load or
+ * throws leaves the engine's drawing.
+ */
+async function renderSketched(
+  kind: DiagramKind,
+  renderId: string,
+  source: string,
+  theme: DiagramTheme,
+  options?: DiagramRenderOptions,
+): Promise<DiagramRenderResult> {
+  let sketch: DiagramSketch | null = null;
+  try {
+    sketch = await loadDiagramSketch();
+  } catch {
+    // Drawn by the engine alone.
+  }
+  let laidOut = source;
+  try {
+    if (sketch?.prepare) laidOut = sketch.prepare(source, kind);
+  } catch {
+    laidOut = source;
+  }
+  const result = await rendererFor(kind).render(renderId, laidOut, theme, options);
+  if (sketch !== null && result.ok === true) {
+    try {
+      sketch.sketch(result.svgNode, { kind, source, dark: theme.mode === 'dark' });
+    } catch {
+      // The engine's drawing stays.
+    }
+  }
+  return result;
 }

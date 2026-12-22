@@ -22,6 +22,7 @@ import type { RenderOptions, RenderResult, TextMeasurer } from 'pele';
 import type * as PeleLazy from 'pele/lazy';
 import { DIAGRAM_ENGINE_MODE } from './diagram-engine';
 import { MERMAID_LABEL_WRAP_WIDTH } from './mermaid';
+import { diagramSketchFont } from './diagramSketch';
 
 /**
  * What one source may cost: Mermaid's own defaults (`maxTextSize` 50,000,
@@ -114,7 +115,8 @@ export function peleFonts(): PeleFonts {
   }
   const style = getComputedStyle(document.documentElement);
   return {
-    sans: style.getPropertyValue('--font-sans').trim() || 'sans-serif',
+    // A host's hand-drawn look lays labels out in its own font (diagramSketch.ts).
+    sans: diagramSketchFont() ?? (style.getPropertyValue('--font-sans').trim() || 'sans-serif'),
     mono: style.getPropertyValue('--font-mono').trim() || 'monospace',
   };
 }

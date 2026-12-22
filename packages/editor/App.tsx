@@ -268,6 +268,10 @@ import { ShowsLine, type ShowsLineLook } from '@plannotator/ui/components/blocks
 import { questionRecordingUrl } from '@plannotator/ui/components/blocks/QuestionRecording';
 import { showsDrawingSrcs, withShowsDrawings } from '@plannotator/ui/utils/showsDrawing';
 import { setExcalidrawDrawing } from '@plannotator/ui/utils/excalidraw';
+import { setDiagramSketch } from '@plannotator/ui/utils/diagramSketch';
+import { playUiSound } from '@plannotator/ui/utils/uiSounds';
+import { installPlanSounds } from './planSounds';
+import { SoundToggle } from './components/SoundToggle';
 import type { IndexedQuestion } from '@plannotator/core/question-block';
 import {
   countQuestionAnswers,
@@ -532,6 +536,19 @@ const RESIZE_HANDLE_TOOLTIP = 'Click to close · Drag to resize';
 // A `Shows:` line naming a `.excalidraw` file beside the plan is drawn above it, hand-drawn, each shape and arrow a
 // part that takes a comment (planDrawing.ts, roughjs; Excalidraw itself is not loaded into the plan page).
 setExcalidrawDrawing(() => import('./planDrawing').then((mod) => mod.drawPlanExcalidraw));
+// Every diagram in the plan (Mermaid fences and those drawings) in the hand-drawn look of the agent's video, drawing
+// itself when it enters the screen (planSketch.ts, planSketchMotion.ts); the page's short sounds (planSounds.ts).
+setDiagramSketch(async () => {
+  const [{ planSketch }, { installSketchMotion }, { loadExcalifont }] = await Promise.all([
+    import('./planSketch'),
+    import('./planSketchMotion'),
+    import('./planDrawing'),
+  ]);
+  await loadExcalifont();
+  installSketchMotion();
+  return planSketch;
+});
+installPlanSounds();
 
 const App: React.FC = () => {
   useViewportEnvironment();
@@ -4495,6 +4512,7 @@ const App: React.FC = () => {
   // …" row: the body is a bare approval, so no notes reach the agent even on
   // a host that would deliver them.
   const handleApprove = async (options?: { discardFeedback?: boolean }): Promise<boolean> => {
+    playUiSound('send');
     setIsSubmitting(true);
     sendStarted();
     let sentFeedback: string | undefined;
@@ -4624,6 +4642,7 @@ const App: React.FC = () => {
   };
 
   const handleDeny = async (): Promise<boolean> => {
+    playUiSound('send');
     setIsSubmitting(true);
     sendStarted();
     let sentPayload: string | undefined;
@@ -4708,6 +4727,7 @@ const App: React.FC = () => {
      *  path only, since the empty-menu collapse removed the framed note. */
     approvalFraming?: boolean;
   }): Promise<boolean> => {
+    playUiSound('send');
     setIsSubmitting(true);
     sendStarted();
     let sentFeedback: string | undefined;
@@ -4781,6 +4801,7 @@ const App: React.FC = () => {
      *  transport cannot deliver what the reviewer chose to discard. */
     discardAnnotations?: boolean;
   }): Promise<boolean> => {
+    playUiSound('send');
     setIsSubmitting(true);
     sendStarted();
     let sentFeedback: string | undefined;
@@ -8288,6 +8309,8 @@ const App: React.FC = () => {
         )}
 
         <ServerSessionReplacedBanner />
+
+        <SoundToggle />
 
         <Toaster
           position="top-right"

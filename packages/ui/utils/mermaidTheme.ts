@@ -72,6 +72,7 @@ import type { Mermaid, MermaidConfig } from 'mermaid';
 import { MERMAID_CONFIG, mermaidConfigForRemoteLoads } from './mermaid';
 import { getDiagramRemoteLoads } from './diagramRemoteLoadsPolicy';
 import { readThemeTokenValues } from './themeTokens';
+import { diagramSketchFont } from './diagramSketch';
 import {
   compositeOver,
   contrastRatio,
@@ -197,7 +198,9 @@ const GANTT_DONE_PAGE_CONTRAST_MIN = 3;
 export function readThemeTokens(el?: Element | null): MermaidThemeTokens | undefined {
   const tokens: MermaidThemeTokens | undefined = readThemeTokenValues(MERMAID_THEME_TOKEN_NAMES, el, ['font-sans']);
   if (!tokens?.background || !tokens.foreground) return undefined;
-  return tokens;
+  // A host's hand-drawn look lays labels out in its own font (diagramSketch.ts).
+  const sketchFont = diagramSketchFont();
+  return sketchFont === undefined ? tokens : { ...tokens, 'font-sans': sketchFont };
 }
 
 // ---------------------------------------------------------------------------

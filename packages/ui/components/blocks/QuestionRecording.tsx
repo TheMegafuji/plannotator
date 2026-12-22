@@ -9,8 +9,9 @@
  * file. A 404 there is "not written yet" and is asked again; any other refusal (no plan file, outside the folder)
  * draws nothing, and the `Shows:` line stays the link it always was.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ParsedQuestion } from '@plannotator/core/question-block';
+import { playUiSound } from '../../utils/uiSounds';
 import { lookKindOf } from './QuestionLooks';
 
 export interface QuestionRecordingClip {
@@ -71,6 +72,8 @@ export const QuestionRecording: React.FC<Props> = ({ clip, baseDir, answerHint =
   const [state, setState] = useState<QuestionRecordingState>(() => (url && /^https?:/i.test(url) ? 'ready' : 'checking'));
   // Bumped when the player cannot read the file (still being written): look again, after a pause.
   const [attempt, setAttempt] = useState(0);
+  // Whether this card has shown "Generating video…": only a clip that arrives while the page is open pops.
+  const waitedRef = useRef(false);
 
   useEffect(() => {
     if (!url || /^https?:/i.test(url)) return;
@@ -82,6 +85,9 @@ export const QuestionRecording: React.FC<Props> = ({ clip, baseDir, answerHint =
         .then((res) => recordingStateOf(res.status), () => 'generating' as const)
         .then((next) => {
           if (!alive) return;
+          // The clip that was being made is here: a short pop as it turns into the player.
+          if (next === 'ready' && waitedRef.current) playUiSound('ready');
+          if (next === 'generating') waitedRef.current = true;
           setState(next);
           if (next === 'generating') timer = setTimeout(look, RECORDING_RECHECK_MS);
         });

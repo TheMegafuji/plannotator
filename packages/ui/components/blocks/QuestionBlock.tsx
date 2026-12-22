@@ -3,6 +3,7 @@ import { QuestionOtherToolsContext } from '../QuestionOtherTools';
 import { QuestionFootContext } from '../QuestionFoot';
 import React, { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { QuestionFilesContext, type QuestionFilesTake } from './questionAnswerFiles';
+import { playUiSound } from '../../utils/uiSounds';
 import {
   canonicalQuestionAnswer,
   contextTheCardDraws,
@@ -681,6 +682,7 @@ export const QuestionBlock: React.FC<QuestionBlockProps> = ({
 
   const pick = (label: string, checked: boolean) => {
     lastPickRef.current = { label, before: answer, at: now() };
+    if (checked) playUiSound('pick');
     const { skipped: _s, ...rest } = base;
     if (question.kind === 'multi') {
       const nextSelected = checked
@@ -707,6 +709,7 @@ export const QuestionBlock: React.FC<QuestionBlockProps> = ({
     if (!text) return;
     supersedeOther();
     lastPickRef.current = { label: SUGGESTION_ROW, before: answer, at: now() };
+    if (checked) playUiSound('pick');
     const { skipped: _s, other: _o, ...rest } = base;
     if (question.kind === 'multi') {
       if (checked) {
